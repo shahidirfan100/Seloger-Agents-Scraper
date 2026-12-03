@@ -4,7 +4,7 @@ COPY --chown=myuser:myuser package*.json ./
 
 RUN npm --quiet set progress=false \
     && npm install --omit=dev \
-    && node -e "import('impit').then(m => console.log('impit OK:', Object.keys(m)))" \
+    && node -e "import('impit').then(() => console.log('impit OK'))" \
     && rm -rf ~/.npm
 
 COPY --chown=myuser:myuser . ./

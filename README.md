@@ -11,22 +11,24 @@ Extract real estate agency, independent consultant, developer, and property admi
 
 ## What data can you extract from SeLoger?
 
-| Field | Description |
-|-------|-------------|
-| `name` | Agency, consultant, developer, or administrator display name |
+| Field                     | Description                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `name`                    | Agency, consultant, developer, or administrator display name                                            |
 | `intermediary_type_label` | Intermediary category: Real estate agency, Independent consultant, Developer, or Property administrator |
-| `profile_url` | Direct SeLoger profile URL for each intermediary |
-| `rating_value` | Rating score from the annuaire list data |
-| `rating_reviews_count` | Number of reviews from the annuaire list data |
-| `sell_count` | Number of sale listings associated with the intermediary |
-| `rent_count` | Number of rent listings associated with the intermediary |
-| `sold_count` | Number of sold listings associated with the intermediary |
-| `locality_name` | City or locality name from the search response |
-| `locality_postal_code` | Postal code from the search response |
-| `rank_global` | Global position in the search results across all pages |
-| `description` | Public profile description when available |
+| `profile_url`             | Direct SeLoger profile URL for each intermediary                                                        |
+| `rating_value`            | Rating score from the annuaire list data                                                                |
+| `rating_reviews_count`    | Number of reviews from the annuaire list data                                                           |
+| `sell_count`              | Number of sale listings associated with the intermediary                                                |
+| `rent_count`              | Number of rent listings associated with the intermediary                                                |
+| `sold_count`              | Number of sold listings associated with the intermediary                                                |
+| `locality_name`           | City or locality name from the search response                                                          |
+| `locality_postal_code`    | Postal code from the search response                                                                    |
+| `rank_global`             | Global position in the search results across all pages                                                  |
+| `description`             | Public profile description when available                                                               |
 
 ## How to scrape SeLoger agent data
+
+Before you run, enable Unblocker units on your Apify account. SeLoger serves a captcha challenge to direct and residential requests, so the Actor uses the Apify Unblocker proxy group by default.
 
 1. Go to SeLoger and navigate to the annuaire page for your target city or district (e.g., `https://www.seloger.com/annuaire/paris-75000/`).
 2. Apply the intermediary type filters you need - these can also be passed through the `intermediary_types` input.
@@ -39,56 +41,56 @@ Extract real estate agency, independent consultant, developer, and property admi
 
 ## Input Parameters
 
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `startUrl` | String | No | Paris annuaire URL | SeLoger annuaire URL with location and filters. The default targets the Paris annuaire with all intermediary types. |
-| `results_wanted` | Integer | No | `20` | Maximum number of intermediary profiles to collect. Minimum 1. |
-| `intermediary_types` | String | No | All types | Comma-separated type codes: `1` agencies, `2` independent consultants, `3` developers, `5` property administrators. Overrides the types in the Start URL. |
-| `proxyConfiguration` | Object | No | Apify residential proxy | Proxy settings for runs with authorized source access. Any residential country worked in testing; pin one with `apifyProxyCountry` only when needed. A proxy does not guarantee access. |
+| Parameter            | Type    | Required | Default               | Description                                                                                                                                                                                            |
+| -------------------- | ------- | -------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `startUrl`           | String  | No       | Paris annuaire URL    | SeLoger annuaire URL with location and filters. The default targets the Paris annuaire with all intermediary types.                                                                                    |
+| `results_wanted`     | Integer | No       | `20`                  | Maximum number of intermediary profiles to collect. Minimum 1.                                                                                                                                         |
+| `intermediary_types` | String  | No       | All types             | Comma-separated type codes: `1` agencies, `2` independent consultants, `3` developers, `5` property administrators. Overrides the types in the Start URL.                                              |
+| `proxyConfiguration` | Object  | No       | Apify Unblocker proxy | Proxy settings used to reach SeLoger. Unblocker is required because SeLoger serves a captcha challenge to direct and residential traffic. Enable Unblocker units on your Apify account before running. |
 
 ## Output Data
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `intermediary_id` | Integer | SeLoger intermediary numeric ID |
-| `seloger_id` | String | Secondary SeLoger ID |
-| `id_rcu` | String | RCU identifier (French real estate register) when available |
-| `origin` | String | Intermediary source system |
-| `name` | String | Agency or consultant display name |
-| `intermediary_type` | Integer | Numeric intermediary type code (1, 2, 3, or 5) |
-| `intermediary_type_label` | String | Human-readable label: Real estate agency, Independent consultant, Developer, or Property administrator |
-| `description` | String | Public profile description when available |
-| `intermediary_url_path` | String | Relative intermediary profile path |
-| `profile_url` | String | Absolute SeLoger intermediary profile URL |
-| `logo_src` | String | Logo image source URL when available |
-| `logo_alt` | String | Logo image alt text when available |
-| `rating_value` | Number | Rating value from annuaire list data |
-| `rating_reviews_count` | Integer | Number of reviews from annuaire list data |
-| `sell_count` | Integer | Number of sale listings linked to the intermediary |
-| `rent_count` | Integer | Number of rent listings linked to the intermediary |
-| `sold_count` | Integer | Number of sold listings linked to the intermediary |
-| `pro_selection_count` | Integer | Number of professional selection listings linked to the intermediary |
-| `rank_on_page` | Integer | Position within the current page results (1-indexed) |
-| `rank_global` | Integer | Global rank across all pages |
-| `page_result_count` | Integer | Number of intermediaries returned on this results page |
-| `page` | Integer | Annuaire results page number |
-| `count_per_page` | Integer | Internal page size used for the directory request |
-| `total_results` | Integer | Total intermediaries matching the query |
-| `locality_url_path` | String | Locality URL path from the directory result |
-| `locality_place_id` | Integer | Locality place ID from the directory result |
-| `locality_place_type` | String | Locality place type (city, district) |
-| `locality_name` | String | Locality name (e.g., Paris) |
-| `locality_postal_code` | String | Locality postal code (e.g., 75000) |
-| `breadcrumb_count` | Integer | Number of breadcrumb items returned with the results |
-| `first_breadcrumb_label` | String | First breadcrumb label (e.g., Immobilier) |
-| `seo_blocks_count` | Integer | Number of related local content blocks returned with the results |
-| `redirect_url` | String | Redirect URL included in the directory response |
-| `geo_api_place_id` | String | Geographic place ID used for the selected locality |
-| `geo_api_place_type` | String | Geographic place type used for the selected locality |
-| `project_type` | String | Project type declared in the start URL. The directory endpoint does not filter by transaction type, so this value is informational only. |
-| `intermediary_types` | Array | Intermediary type filters used in the annuaire query |
-| `search_url` | String | Original annuaire search URL |
-| `scraped_at` | String | ISO 8601 timestamp of extraction |
+| Field                     | Type    | Description                                                                                                                              |
+| ------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `intermediary_id`         | Integer | SeLoger intermediary numeric ID                                                                                                          |
+| `seloger_id`              | String  | Secondary SeLoger ID                                                                                                                     |
+| `id_rcu`                  | String  | RCU identifier (French real estate register) when available                                                                              |
+| `origin`                  | String  | Intermediary source system                                                                                                               |
+| `name`                    | String  | Agency or consultant display name                                                                                                        |
+| `intermediary_type`       | Integer | Numeric intermediary type code (1, 2, 3, or 5)                                                                                           |
+| `intermediary_type_label` | String  | Human-readable label: Real estate agency, Independent consultant, Developer, or Property administrator                                   |
+| `description`             | String  | Public profile description when available                                                                                                |
+| `intermediary_url_path`   | String  | Relative intermediary profile path                                                                                                       |
+| `profile_url`             | String  | Absolute SeLoger intermediary profile URL                                                                                                |
+| `logo_src`                | String  | Logo image source URL when available                                                                                                     |
+| `logo_alt`                | String  | Logo image alt text when available                                                                                                       |
+| `rating_value`            | Number  | Rating value from annuaire list data                                                                                                     |
+| `rating_reviews_count`    | Integer | Number of reviews from annuaire list data                                                                                                |
+| `sell_count`              | Integer | Number of sale listings linked to the intermediary                                                                                       |
+| `rent_count`              | Integer | Number of rent listings linked to the intermediary                                                                                       |
+| `sold_count`              | Integer | Number of sold listings linked to the intermediary                                                                                       |
+| `pro_selection_count`     | Integer | Number of professional selection listings linked to the intermediary                                                                     |
+| `rank_on_page`            | Integer | Position within the current page results (1-indexed)                                                                                     |
+| `rank_global`             | Integer | Global rank across all pages                                                                                                             |
+| `page_result_count`       | Integer | Number of intermediaries returned on this results page                                                                                   |
+| `page`                    | Integer | Annuaire results page number                                                                                                             |
+| `count_per_page`          | Integer | Internal page size used for the directory request                                                                                        |
+| `total_results`           | Integer | Total intermediaries matching the query                                                                                                  |
+| `locality_url_path`       | String  | Locality URL path from the directory result                                                                                              |
+| `locality_place_id`       | Integer | Locality place ID from the directory result                                                                                              |
+| `locality_place_type`     | String  | Locality place type (city, district)                                                                                                     |
+| `locality_name`           | String  | Locality name (e.g., Paris)                                                                                                              |
+| `locality_postal_code`    | String  | Locality postal code (e.g., 75000)                                                                                                       |
+| `breadcrumb_count`        | Integer | Number of breadcrumb items returned with the results                                                                                     |
+| `first_breadcrumb_label`  | String  | First breadcrumb label (e.g., Immobilier)                                                                                                |
+| `seo_blocks_count`        | Integer | Number of related local content blocks returned with the results                                                                         |
+| `redirect_url`            | String  | Redirect URL included in the directory response                                                                                          |
+| `geo_api_place_id`        | String  | Geographic place ID used for the selected locality                                                                                       |
+| `geo_api_place_type`      | String  | Geographic place type used for the selected locality                                                                                     |
+| `project_type`            | String  | Project type declared in the start URL. The directory endpoint does not filter by transaction type, so this value is informational only. |
+| `intermediary_types`      | Array   | Intermediary type filters used in the annuaire query                                                                                     |
+| `search_url`              | String  | Original annuaire search URL                                                                                                             |
+| `scraped_at`              | String  | ISO 8601 timestamp of extraction                                                                                                         |
 
 ## Usage Examples
 
@@ -98,8 +100,8 @@ Start with a Paris annuaire URL using all intermediary types and a small result 
 
 ```json
 {
-  "startUrl": "https://www.seloger.com/annuaire/paris-75000/#intermediaryTypes=1&intermediaryTypes=2&intermediaryTypes=3&intermediaryTypes=5",
-  "results_wanted": 20
+    "startUrl": "https://www.seloger.com/annuaire/paris-75000/#intermediaryTypes=1&intermediaryTypes=2&intermediaryTypes=3&intermediaryTypes=5",
+    "results_wanted": 20
 }
 ```
 
@@ -109,8 +111,8 @@ Collect more profiles from the same search. Pagination is handled automatically:
 
 ```json
 {
-  "startUrl": "https://www.seloger.com/annuaire/paris-75000/#intermediaryTypes=1&intermediaryTypes=2&intermediaryTypes=3&intermediaryTypes=5",
-  "results_wanted": 200
+    "startUrl": "https://www.seloger.com/annuaire/paris-75000/#intermediaryTypes=1&intermediaryTypes=2&intermediaryTypes=3&intermediaryTypes=5",
+    "results_wanted": 200
 }
 ```
 
@@ -120,24 +122,24 @@ Use the `intermediary_types` input to override the types in the start URL. This 
 
 ```json
 {
-  "startUrl": "https://www.seloger.com/annuaire/lyon-69000/",
-  "results_wanted": 50,
-  "intermediary_types": "2"
+    "startUrl": "https://www.seloger.com/annuaire/lyon-69000/",
+    "results_wanted": 50,
+    "intermediary_types": "2"
 }
 ```
 
-### Residential Proxy for Production
+### Unblocker Proxy for Production
 
-Use residential proxy routing for consistent results during high-volume or frequent runs. Any residential country worked in testing; add `apifyProxyCountry` only if you want to pin one:
+SeLoger challenges automated traffic. Direct requests and residential proxy requests receive a captcha, so the Actor defaults to the Apify Unblocker proxy group. Enable Unblocker units on your Apify account, then run:
 
 ```json
 {
-  "startUrl": "https://www.seloger.com/annuaire/lyon-69000/#intermediaryTypes=1&intermediaryTypes=2",
-  "results_wanted": 100,
-  "proxyConfiguration": {
-    "useApifyProxy": true,
-    "apifyProxyGroups": ["RESIDENTIAL"]
-  }
+    "startUrl": "https://www.seloger.com/annuaire/lyon-69000/#intermediaryTypes=1&intermediaryTypes=2",
+    "results_wanted": 100,
+    "proxyConfiguration": {
+        "useApifyProxy": true,
+        "apifyProxyGroups": ["UNBLOCKER"]
+    }
 }
 ```
 
@@ -145,38 +147,42 @@ Use residential proxy routing for consistent results during high-volume or frequ
 
 ```json
 {
-  "intermediary_id": 648913,
-  "seloger_id": "568495",
-  "id_rcu": "RC-1934346",
-  "name": "Antoine BANIEL consultant megAgence",
-  "intermediary_type": 2,
-  "intermediary_type_label": "Independent consultant",
-  "intermediary_url_path": "/professionnels/agents-commerciaux/paris-13eme-arrondissement-75013/agence-648913/",
-  "profile_url": "https://www.seloger.com/professionnels/agents-commerciaux/paris-13eme-arrondissement-75013/agence-648913/",
-  "description": "megAgence est l'agence immobiliere nationale de toute derniere generation...",
-  "rating_value": 0,
-  "rating_reviews_count": 0,
-  "sell_count": 5,
-  "rent_count": 12,
-  "sold_count": 3,
-  "rank_on_page": 1,
-  "rank_global": 1,
-  "page_result_count": 100,
-  "locality_name": "Paris",
-  "locality_postal_code": "75000",
-  "locality_place_type": "city",
-  "locality_place_id": 138724240,
-  "locality_url_path": "/annuaire/paris-75000/",
-  "breadcrumb_count": 4,
-  "first_breadcrumb_label": "Immobilier",
-  "seo_blocks_count": 4,
-  "total_results": 3267,
-  "page": 1,
-  "count_per_page": 100,
-  "project_type": "1",
-  "intermediary_types": [1, 2, 3, 5],
-  "search_url": "https://www.seloger.com/annuaire/paris-75000/#intermediaryTypes=1&intermediaryTypes=2&intermediaryTypes=3&intermediaryTypes=5",
-  "scraped_at": "2026-03-10T12:20:30.000Z"
+    "intermediary_id": 681808,
+    "seloger_id": "617877",
+    "id_rcu": "RC-1951217",
+    "origin": "SELOGER",
+    "intermediary_type": 1,
+    "intermediary_type_label": "Real estate agency",
+    "name": "LAFLOMA",
+    "intermediary_url_path": "/professionnels-immobilier/EKNMzsPPbfjvca2RbNW7hz",
+    "profile_url": "https://www.seloger.com/professionnels-immobilier/EKNMzsPPbfjvca2RbNW7hz",
+    "logo_alt": "Logo du pro LAFLOMA",
+    "rating_value": 0,
+    "rating_reviews_count": 0,
+    "sell_count": 0,
+    "rent_count": 0,
+    "sold_count": 0,
+    "pro_selection_count": 0,
+    "rank_on_page": 2,
+    "rank_global": 2,
+    "page_result_count": 100,
+    "page": 1,
+    "count_per_page": 100,
+    "total_results": 548,
+    "locality_url_path": "/annuaire/agences-immobilieres/lyon-69000/",
+    "locality_place_id": 39104,
+    "locality_place_type": "city",
+    "locality_name": "Lyon",
+    "locality_postal_code": "69000",
+    "breadcrumb_count": 4,
+    "first_breadcrumb_label": "Immobilier",
+    "seo_blocks_count": 4,
+    "geo_api_place_id": "39104",
+    "geo_api_place_type": "city",
+    "project_type": "1",
+    "intermediary_types": [1, 2],
+    "search_url": "https://www.seloger.com/annuaire/lyon-69000/#intermediaryTypes=1&intermediaryTypes=2",
+    "scraped_at": "2026-12-03T11:43:58.071Z"
 }
 ```
 
@@ -186,7 +192,7 @@ Use residential proxy routing for consistent results during high-volume or frequ
 - Start with a small `results_wanted` value (20) for validation, then scale up once you confirm data quality.
 - Pagination is automatic and the page size is fixed internally so result offsets stay aligned.
 - The directory endpoint does not support sorting, name search, rating filters, or buy/rent project filtering. Use the location and intermediary type filters it does support.
-- Use proxy settings only where you are permitted to access the selected SeLoger directory page. A proxy cannot guarantee that SeLoger will allow a run.
+- Use proxy settings only where you are permitted to access the selected SeLoger directory page. Unblocker units are required for the protected directory; a proxy does not guarantee that SeLoger will allow every run.
 
 ## Integrations
 
@@ -224,7 +230,7 @@ Yes. Schedule the Actor in Apify Console to run hourly, daily, or weekly. Recurr
 
 ### Why did a run stop with an access error?
 
-SeLoger can deny an automated session for a page or connection. The Actor retries temporary denials with a fresh connection and an alternate browser profile before reporting a failure. If every retry is denied, the run fails instead of presenting an empty dataset as a successful search. Check the annuaire URL and use Apify residential proxy; for recurring denials, request supported access from SeLoger or AVIV.
+SeLoger challenges automated traffic. A request without a passing proxy receives a captcha. The Actor retries temporary denials with a fresh connection and an alternate browser profile, then reports a failure instead of presenting an empty dataset as a successful search. Enable Apify Unblocker units and keep the default `UNBLOCKER` proxy group; for recurring denials, request supported access from SeLoger or AVIV.
 
 ### Can I export the data to CSV or Excel?
 

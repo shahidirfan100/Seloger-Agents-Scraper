@@ -1,140 +1,188 @@
 # SeLoger Agent Directory API Discovery
 
-Research date: 2026-10-21. This file replaces the earlier browser-session findings.
+Research date: 2026-12-03. This file replaces the earlier discovery notes. Read it first whenever the Actor fails or returns no rows.
 
-Read this file first whenever the Actor fails. It records the verified request flow, the request profile matrix, and the diagnosis steps for each failure mode.
+## Target
 
-## Selected source
+Public SeLoger annuaire pages, for example `https://www.seloger.com/annuaire/paris-75000/`. The page lists real estate agencies, independent consultants, developers, and property administrators.
+
+## Selected API (primary)
 
 - Endpoint: `GET https://www.seloger.com/slr_idb/api/v4/intermediaries`
-- Transport: direct HTTP with `impit` browser emulation. No browser, no JavaScript execution, no `datadome` cookie handling.
-- Network: Apify residential proxy. Any residential country worked in testing; country pinning is optional. Direct requests from datacenter IPs return HTTP 403 with a DataDome challenge.
-- Required request headers:
-  - `accept: application/json`
-  - `accept-language: fr-FR,fr;q=0.9`
-  - `x-business-unit: 1`
-- Impit generates `user-agent`, `sec-ch-ua*`, `sec-fetch-*`, `accept-encoding`, and the matching TLS/HTTP profile. Do not override them.
-- No cookies, tokens, authorization headers, or `AppToken` are required for this endpoint.
+- Transport: direct HTTP with `impit` browser emulation. No JavaScript execution and no separate cookie bootstrap.
+- Proxy: Apify Unblocker group (`UNBLOCKER`). SeLoger protects this host with DataDome; direct and residential requests currently receive a captcha (see the access status below).
+- Verified good data: run `QcWylL0xkbd2Yqf1x` on 2026-12-03 returned 20 mapped items in 26s with `chrome151`. Run `dS4K7GvaQvJuQzKmb` returned 250 items across 3 pages in 54s with contiguous ranks 1-250.
+- 2026-11-20: run `w7lOJTjCHDfslNh2e` returned 20 mapped items. Run `qZFybhjKQrN4tNByo` failed 7 minutes earlier with a DataDome challenge, so denials were intermittent before the proxy fix.
 
-## Query parameters
+## Request contract
 
-| Parameter | Value |
-|---|---|
-| `urlPath` | Annuaire path such as `/annuaire/paris-75000/`. This alone is enough. |
-| `intermediaryTypes` | Repeated key with values `1`, `2`, `3`, `5`. This is the only supported directory filter. |
-| `countPerPage` | Fixed page size. Verified `3`, `5`, `20`, and `100`. Internal to the Actor, fixed at `100`. |
-| `page` | 1-based page number. |
+| Item                | Value                                                   |
+| ------------------- | ------------------------------------------------------- |
+| Method              | `GET`                                                   |
+| URL                 | `https://www.seloger.com/slr_idb/api/v4/intermediaries` |
+| `urlPath`           | Annuaire path such as `/annuaire/paris-75000/`          |
+| `intermediaryTypes` | Repeated key, values `1`, `2`, `3`, `5`                 |
+| `countPerPage`      | Fixed at `100` for the whole run                        |
+| `page`              | 1-based page number                                     |
+| `accept`            | `application/json`                                      |
+| `accept-language`   | `fr-FR,fr;q=0.9`                                        |
+| `x-business-unit`   | `1`                                                     |
 
-`geoApiPlaceId` and `geoApiPlaceType` are optional. The API resolves the place from `urlPath` and returns it in `locality.place`.
+No cookies, authorization header, or AppToken are sent. `impit` generates the user agent, `sec-ch-ua*`, `sec-fetch-*`, `accept-encoding`, and the matching TLS profile. Browser profiles used in rotation: `chrome151`, `chrome142`, `chrome`.
 
-## Supported filters and rejected parameters
+The Unblocker proxy terminates TLS with its own certificate, so requests through a proxy set `ignoreTlsErrors: true` in `impit`. Direct requests keep certificate verification enabled.
 
-The site's own annuaire request (from `_app` chunk `pages/_app-e3011e99704ed9e37d3b.js`) sends exactly:
-`geoApiPlaceId`, `geoApiPlaceType`, `urlPath`, `intermediaryTypes`, `countPerPage`, `page`.
+`geoApiPlaceId` and `geoApiPlaceType` are not required. The API resolves the place from `urlPath` and returns it in `locality.place`.
 
-Only `urlPath` / place identifiers and `intermediaryTypes` change the result set. The following were tested against the live endpoint and are ignored (identical IDs, order, and count):
-
-| Candidate | Test | Result |
-|---|---|---|
-| `projectType=1` / `projectType=2` | Both values | Ignored; identical results |
-| `sort=rating`, `sort=name`, `sort=reviews`, `sort=relevance` | Live requests | Ignored; identical order |
-| `sortBy=rating`, `sortBy=name`, `sortBy=reviews`, `sortBy=relevance`, `sortBy=NAME`, `sortBy=RATING_DESC` | Live requests | Ignored; identical order |
-| `orderBy=rating`, `order=desc` | Live requests | Ignored |
-| `query`, `searchTerm`, `name`, `q`, `keyword` | `agence` | Ignored; no search filter |
-| `minRating=3`, `withReviews=true` | Live requests | Ignored |
-
-`orderBy` exists only on the separate `/v2/reviews` and sold-list endpoints, not on the annuaire list. No client-side sorting is applied because it would break the source ranking and pagination semantics.
-
-Verified `intermediaryTypes` effect for Paris: no type parameter and type `1` return 2207 rows; type `2` returns 850; types `1,2,3,5` return 3282. The API default is type `1`, so the Actor always sends the resolved type list explicitly.
-
-## Verified response shape
+## Response shape
 
 Top-level keys: `robotsTag`, `breadCrumb`, `seoBlocks`, `seoContent`, `intermediaries`, `intermediariesCount`, `locality`, `redirectUrl`.
 
 Each row in `intermediaries[]`: `intermediaryId`, `id`, `idRcu`, `origin`, `logo`, `intermediaryType`, `name`, `rating`, `properties`, `url`, `description`.
 
-`properties` contains `sellCount`, `rentCount`, `soldCount`, `proSelectionCount`. `rating` contains `value` and `reviewsCount`. `locality.place` contains `id`, `type`, `name`, `postalCode`.
+- `properties`: `sellCount`, `rentCount`, `soldCount`, `proSelectionCount`
+- `rating`: `value`, `reviewsCount`
+- `locality.place`: `id`, `type`, `name`, `postalCode`
 
-The Actor preserves the existing output field names and mapping.
+Redacted mapped sample from run `w7lOJTjCHDfslNh2e` (2026-11-20, 20 items):
 
-## Pagination and redirects
+```json
+{
+    "intermediary_id": 680759,
+    "seloger_id": "538765",
+    "id_rcu": "RC-1900821",
+    "origin": "SELOGER",
+    "intermediary_type": 1,
+    "intermediary_type_label": "Real estate agency",
+    "name": "Chazalie",
+    "intermediary_url_path": "/professionnels-immobilier/B8KNUnocA5KBp6NW8GfRh8",
+    "profile_url": "https://www.seloger.com/professionnels-immobilier/B8KNUnocA5KBp6NW8GfRh8",
+    "logo_alt": "Logo du pro Chazalie",
+    "rating_value": 0,
+    "rating_reviews_count": 0,
+    "sell_count": 0,
+    "rent_count": 0,
+    "sold_count": 0,
+    "pro_selection_count": 0,
+    "rank_on_page": 1,
+    "rank_global": 1,
+    "page_result_count": 100,
+    "page": 1,
+    "count_per_page": 100,
+    "total_results": 3290,
+    "locality_url_path": "/annuaire/agences-immobilieres/paris-75000/",
+    "locality_place_id": 138724240,
+    "locality_place_type": "city",
+    "locality_name": "Paris",
+    "locality_postal_code": "75000",
+    "breadcrumb_count": 4,
+    "first_breadcrumb_label": "Immobilier",
+    "seo_blocks_count": 4,
+    "geo_api_place_id": "138724240",
+    "geo_api_place_type": "city",
+    "project_type": "1",
+    "intermediary_types": [1, 2, 3, 5],
+    "search_url": "https://www.seloger.com/annuaire/paris-75000/#intermediaryTypes=1&intermediaryTypes=2&intermediaryTypes=3&intermediaryTypes=5",
+    "scraped_at": "2026-11-20T05:59:50.903Z"
+}
+```
 
-- Offset is `(page - 1) * countPerPage`. Changing `countPerPage` between pages shifts the offset and repeats rows, so the Actor keeps it constant.
-- Stop when a page returns fewer rows than `countPerPage`, when `results_wanted` is reached, or when a page returns no rows.
-- Some valid-looking paths return `200` with `intermediariesCount: 0` and `redirectUrl: "/annuaire/paris-75000/"`. Example: `/annuaire/agences-immobilieres/paris-75000/`. The Actor follows `redirectUrl` up to three times before treating the result as empty.
-- Verified: 100 rows on page 1 and page 4 for Paris, `intermediariesCount` 3281 with types `1,2,3,5`.
+## Pagination
 
-## Verified request profile matrix
+- Offset is `(page - 1) * countPerPage`. The page size stays constant at 100 so offsets do not shift between pages.
+- Stop when a page returns fewer than 100 rows, when `results_wanted` is reached, or when a page returns zero rows.
+- Some paths return `200` with zero rows and a `redirectUrl`. Example: `/annuaire/paris-75000/` resolves to `/annuaire/agences-immobilieres/paris-75000/`. The Actor follows up to two redirects before treating the result as empty.
+- Rows are deduplicated by `intermediaryId` across pages.
 
-Each profile was tested twice against the live endpoint through a fresh Apify residential session, page size 2.
+## Field mapping to dataset
 
-| impit profile | Success | Result |
-|---|---|---|
-| `chrome` | 0/2 | 403 |
-| `chrome100` to `chrome125` | 0/2 | 403 |
-| `chrome131` | 1/2 | 403 then 200 |
-| `chrome136` | 0/2 | 403 |
-| `chrome142` | 2/2 | 200 |
-| `chrome151` | 2/2 | 200 |
-| `firefox`, `firefox128`, `firefox133`, `firefox135`, `firefox144` | 0/2 | 403 |
-| `okhttp` | 2/2 | 200 |
-| `okhttp3` | 0/2 | 403 |
-| `okhttp4` | 1/2 | 200 then 403 |
-| `okhttp5` | 0/2 | 403 |
-| `ios18` | 2/2 | 200 |
+| Dataset field                                                   | Source                                                               |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `intermediary_id`                                               | `intermediaries[].intermediaryId`                                    |
+| `seloger_id`                                                    | `intermediaries[].id`                                                |
+| `id_rcu`                                                        | `intermediaries[].idRcu`                                             |
+| `origin`                                                        | `intermediaries[].origin`                                            |
+| `intermediary_type`                                             | `intermediaries[].intermediaryType`                                  |
+| `intermediary_type_label`                                       | local map of `intermediaryType`                                      |
+| `name`                                                          | `intermediaries[].name`                                              |
+| `description`                                                   | `intermediaries[].description`                                       |
+| `intermediary_url_path`                                         | `intermediaries[].url`                                               |
+| `profile_url`                                                   | `intermediaries[].url` made absolute                                 |
+| `logo_src`, `logo_alt`                                          | `intermediaries[].logo.src`, `.alt`                                  |
+| `rating_value`, `rating_reviews_count`                          | `intermediaries[].rating.value`, `.reviewsCount`                     |
+| `sell_count`, `rent_count`, `sold_count`, `pro_selection_count` | `intermediaries[].properties.*`                                      |
+| `rank_on_page`, `rank_global`                                   | computed from page and index                                         |
+| `page`, `page_result_count`, `count_per_page`                   | request and response counts                                          |
+| `total_results`                                                 | `intermediariesCount`                                                |
+| `locality_*`, `geo_api_place_*`                                 | `locality.place` and `locality.urlPath`                              |
+| `breadcrumb_count`, `first_breadcrumb_label`                    | `breadCrumb`                                                         |
+| `seo_blocks_count`                                              | `seoBlocks.length`                                                   |
+| `redirect_url`                                                  | `redirectUrl`                                                        |
+| `project_type`                                                  | constant `"1"` (sent for contract compatibility; ignored by the API) |
+| `intermediary_types`                                            | requested type list                                                  |
+| `search_url`                                                    | normalized input URL                                                 |
+| `scraped_at`                                                    | run timestamp                                                        |
 
-Actor rotation order: `chrome151` -> `chrome142` -> `ios18` -> `okhttp` -> `okhttp4` -> `chrome131`.
+## Access status (tested 2026-12-03)
 
-A 403 is treated as a session/exit-reputation failure, not a permanent block. The Actor retries with the next profile and a new residential proxy session.
+Every request below used the same endpoint, with and without a France country pin. All failed with a DataDome captcha.
 
-## Country matrix
+| Attempt                                                                                                                                  | Result                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `impit`, profiles `chrome151`, `chrome142`, `chrome136`, `chrome131`, `chrome`, `ios18`, `okhttp`, `okhttp4`, `firefox144`, `firefox135` | 403, captcha body                                                                                          |
+| 24 requests, 4 profiles x 6 countries, fresh residential session each                                                                    | 0/24 succeeded                                                                                             |
+| HTML warm-up on `/annuaire/paris-75000/`, 9s wait, then API                                                                              | 403 on both                                                                                                |
+| Referer, origin, and `sec-fetch-*` headers added                                                                                         | 403                                                                                                        |
+| Playwright Chromium, headful and headless, residential                                                                                   | DataDome captcha page, then 403 on API                                                                     |
+| Camoufox (stealth Firefox), headful and headless                                                                                         | DataDome captcha page, then 403 on API                                                                     |
+| Googlebot and bingbot user agents                                                                                                        | 403                                                                                                        |
+| Proxy groups `RESIDENTIAL`, `BUYPROXIES94952`, `StaticUS3`                                                                               | 403                                                                                                        |
+| `api-seloger.svc.groupe-seloger.com` mobile endpoints                                                                                    | 403 captcha                                                                                                |
+| Apify `UNBLOCKER` proxy group                                                                                                            | connection rejected while unblocker units were disabled; after units were enabled, the proxy tunnel opened |
 
-Country pinning is not required. Tested with `chrome151`, then `chrome142`, then `ios18` if needed, each with a fresh residential session:
+`pro.seloger.com` returns 200, but it is the professional marketing site and contains no public agency directory.
 
-| Country | Result |
-|---|---|
-| `FR` | Success; 4/5 first-attempt successes with `chrome151` |
-| Any country (no pin) | Success; 5/5 first-attempt successes with `chrome151` |
-| `BE`, `CH`, `LU`, `GB`, `DE`, `ES` | Success; first attempt in the 1/1 check |
-| `IT`, `US` | Success after profile rotation |
+Conclusion: no browser fingerprint, header set, or residential/static proxy group tested on 2026-12-03 passed DataDome. The Unblocker proxy does pass: after units were enabled, both the 20-item and 250-item runs succeeded. The Actor defaults to `UNBLOCKER` and fails with a diagnostic when the proxy cannot be created or the captcha persists.
 
-The Actor defaults to Apify residential proxy without a country pin to use the widest exit pool. Set `apifyProxyCountry` in `proxyConfiguration` only when a geographic pin is required.
+## Rejected candidates
 
-## Rejected sources
+| Candidate                                       | Evidence                                                                      | Decision                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| `api-seloger.svc.groupe-seloger.com` mobile API | 403 captcha on `/api/v1/security/authenticate` and `/api/v1/locations/search` | Rejected                                       |
+| Playwright and Camoufox browsers                | DataDome captcha page from every tested exit                                  | Rejected; adds size and does not pass the gate |
+| Residential and static proxy groups             | 0/24 fresh sessions; all groups 403                                           | Rejected for this target                       |
+| `logic-immo.com` annuaire                       | 403 DataDome                                                                  | Rejected                                       |
+| `pro.seloger.com`                               | 200 but no agency directory                                                   | Not a data source                              |
 
-| Candidate | Evidence | Decision |
-|---|---|---|
-| Direct HTTP from the development IP | 403 DataDome challenge for page and endpoint, every impit profile | Rejected without residential proxy |
-| `api-seloger.svc.groupe-seloger.com` mobile API | `/api/v1/security/authenticate` and `/api/v1/locations/search` return 403 captcha JSON even with a locally signed `AppToken` JWT, `AppGuid`, and `okhttp`/`ios18` profiles through residential proxy | Rejected; no working response observed |
-| Mobile app JWT flow (`SeLoger-Mobile-6.0`, HS256) | Same 403 challenge on authentication and data endpoints | Rejected |
-| Patchright/Playwright headed or headless browser | Previously worked only under Xvfb with headed Chrome; slower, heavier, and unnecessary now | Removed |
-| Next.js hydration data and static chunks | No `__NEXT_DATA__` in the delivered annuaire HTML; endpoint data is available directly | Not used |
+## Failure log (append-only)
 
-Third-party actors reviewed (`noahadler/seloger-scraper`, `axlymxp/seloger-property-scraper`, `crawloop/seloger-scraper`) independently document the same access pattern: direct HTTP works with Apify residential proxy, while datacenter IPs are denied by DataDome. They do not expose a different annuaire endpoint.
+| Date             | Symptom                                               | Cause                                            | Fix or status                                              |
+| ---------------- | ----------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| 2026-11-20 05:51 | Page 1 failed: DataDome challenge, 0 items            | Proxy exit rejected                              | Retried with a new profile and session; next run succeeded |
+| 2026-11-20 05:59 | 20 items saved with `chrome142`                       | Normal success                                   | Recorded as the last verified good output                  |
+| 2026-12-03       | All 10 `impit` profiles 403                           | DataDome hardened by IP, not fingerprint         | Profile rotation alone is no longer sufficient             |
+| 2026-12-03       | 0/24 fresh residential sessions                       | Exit reputation rejected                         | Requires Unblocker or another passing exit                 |
+| 2026-12-03       | Playwright and Camoufox captcha pages                 | Interactive challenge served to browser sessions | Browser path removed from the Actor                        |
+| 2026-12-03       | `UNBLOCKER` proxy connection rejected                 | Unblocker units limit exceeded on the account    | Actor rebuilt around `UNBLOCKER`; units enabled            |
+| 2026-12-03 11:41 | `InvalidCertificate(UnknownIssuer)` through Unblocker | The proxy re-signs TLS with its own CA           | Set `ignoreTlsErrors: true` for proxied requests only      |
+| 2026-12-03 11:42 | 20 items, 1 page, `total_results=3281`                | Normal success on `chrome151`                    | Run `QcWylL0xkbd2Yqf1x`                                    |
+| 2026-12-03 11:43 | 250 items, 3 pages, ranks 1-250, no duplicates        | Pagination and profile rotation verified         | Run `dS4K7GvaQvJuQzKmb`                                    |
 
 ## Failure diagnosis playbook
 
 1. Read this file first.
-2. Check the last logged profile and HTTP status.
-3. `403` / DataDome challenge: the proxy exit or profile was rejected. Confirm the proxy is Apify `RESIDENTIAL`. Country pinning is optional; if a pinned country fails repeatedly, remove the pin or switch countries. The Actor already rotates profile plus proxy session on each retry.
-4. `200` but no `intermediaries` array: inspect the logged response keys. The Actor reuses tolerant key lookups (`intermediaries`, `intermediariesList`, `results`, `items`, `data`) and logs the actual keys when none match.
-5. `200` with `redirectUrl` and zero rows: the requested `urlPath` is not canonical. The Actor follows the redirect automatically.
-6. Repeated rows across pages: the internal page size is fixed at `100`; do not introduce a variable page size, because it shifts the offset on the last page and repeats rows.
-7. Timeout or network error: the Actor retries bounded times with exponential backoff and a new session, then keeps any already-saved pages.
-8. Endpoint `404`: the API version changed. Re-run discovery against the live annuaire network traffic and update `API_PATH` and this document before retrying.
-
-## Actor resilience behavior
-
-- One shared impit client is reused across pages until a request fails.
-- On a retryable failure, the client is replaced with the next working browser profile and a fresh proxy session.
-- `403`, `407`, `429`, `594`, `5xx`, timeouts, and DataDome challenge bodies are retryable. Other `4xx` responses are terminal.
-- `Retry-After` is honored and capped at 30 seconds; otherwise bounded exponential backoff with jitter is used.
-- Page failures are isolated. A failed later page keeps earlier dataset batches; a failed first page fails the run with a diagnostic message.
-- Response parsing is tolerant of key casing and documented alternative array keys. Dataset field names remain unchanged.
+2. Check the run log for the last HTTP status and whether a proxy URL was created.
+3. `proxy error` or connection rejected: the proxy group is unavailable. Check Unblocker units on the account.
+4. `DataDome captcha challenge`: the exit did not pass. Confirm the `UNBLOCKER` group is enabled and retry. Rotating browser profiles does not solve an IP-reputation block.
+5. `InvalidCertificate(UnknownIssuer)`: the request went through a proxy that re-signs TLS. Proxied requests must set `ignoreTlsErrors: true`.
+6. `200` with no intermediaries array: compare response keys with the shape above. The Actor reports the observed keys.
+7. `200` with `redirectUrl` and zero rows: the path is not canonical. The Actor follows it automatically.
+8. `404`: the API version changed. Re-run discovery against live annuaire traffic and update `API_PATH` and this file.
+9. Repeated rows: keep `countPerPage` constant at 100.
 
 ## Access and legal note
 
-SeLoger's terms prohibit automated extraction, and its robots file disallows `/slr_idb/api/*`. This document records a technical flow for maintainers and for runs the operator is permitted to perform. SeLoger may deny any session at any time. Supported, durable production access remains the AVIV/SeLoger partner route:
+SeLoger's terms prohibit automated extraction, and its robots file disallows parts of the site. This document records a technical flow for maintainers and for runs the operator is permitted to perform. SeLoger may deny any session at any time. Supported, durable production access is the AVIV/SeLoger partner route:
 
 - https://www.developers.aviv-group.com/guides/how-to-onboard-on-aviv-apis/onboarding-path-french-apis-seloger-services
 - https://www.seloger.com/Conditions_Generales_d_Utilisation.html

@@ -29,13 +29,11 @@
         "proxyConfiguration": {
             "title": "Proxy configuration",
             "type": "object",
-            "description": "Apify residential proxy is recommended because SeLoger restricts automated access from other networks. Any residential country worked in testing; pin a country only when needed.",
+            "description": "Apify Unblocker proxy is required: SeLoger answers direct and residential requests with a DataDome captcha. Enable Unblocker units on your Apify account, or supply another proxy that can pass DataDome.",
             "editor": "proxy",
             "default": {
                 "useApifyProxy": true,
-                "apifyProxyGroups": [
-                    "RESIDENTIAL"
-                ]
+                "apifyProxyGroups": ["UNBLOCKER"]
             }
         }
     }
