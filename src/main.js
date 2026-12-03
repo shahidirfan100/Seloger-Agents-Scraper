@@ -22,10 +22,13 @@ import {
 
 const PROFILES = ['chrome151', 'chrome142', 'chrome'];
 const REQUEST_TIMEOUT_MS = 45_000;
+const MAX_CONCURRENT_PAGES = 5;
 const PROJECT_TYPE = '1';
 
 const DATADOME_HINT =
     'SeLoger answered with a DataDome captcha. Enable Apify Unblocker units, or set proxyConfiguration to a working proxy group or provider. See API_DISCOVERY.md.';
+
+let sessionCounter = 0;
 
 function sleep(ms) {
     return new Promise((resolve) => {
@@ -46,7 +49,10 @@ async function requestPage({ apiUrl, proxyConfiguration, startIndex }) {
 
         if (proxyConfiguration) {
             try {
-                proxyUrl = await proxyConfiguration.newUrl(`slg_${Date.now().toString(36)}_${attempt}`);
+                sessionCounter += 1;
+                proxyUrl = await proxyConfiguration.newUrl(
+                    `slg_${Date.now().toString(36)}_${sessionCounter.toString(36)}`,
+                );
             } catch (error) {
                 return {
                     ok: false,
@@ -116,55 +122,37 @@ try {
     }
 
     log.info(
-        `Start | target=${resultsWanted} | page_size=${countPerPage} | types=${intermediaryTypes.join(',')} | urlPath=${parsed.urlPath}`,
+        `Start | target=${resultsWanted} | page_size=${countPerPage} | concurrency=${MAX_CONCURRENT_PAGES} | types=${intermediaryTypes.join(',')} | urlPath=${parsed.urlPath}`,
     );
 
     let { urlPath } = parsed;
-    let pageNumber = 1;
-    let redirects = 0;
     let totalSaved = 0;
     let pagesProcessed = 0;
     let totalResults;
     let placeId;
     let placeType;
-    let profileCursor = 0;
     const seenIds = new Set();
     const usedProfiles = new Set();
 
-    while (totalSaved < resultsWanted && pageNumber <= MAX_PAGES) {
-        const apiUrl = buildApiUrl({ urlPath, pageNumber, countPerPage, intermediaryTypes });
-        const result = await requestPage({ apiUrl, proxyConfiguration, startIndex: profileCursor });
-        profileCursor = result.nextProfileIndex;
+    const fetchPage = async (targetPage) => {
+        const apiUrl = buildApiUrl({ urlPath, pageNumber: targetPage, countPerPage, intermediaryTypes });
+        const startedAt = Date.now();
+        const result = await requestPage({ apiUrl, proxyConfiguration, startIndex: targetPage });
+        if (result.ok) usedProfiles.add(result.profile);
+        log.info(
+            `Fetched page ${targetPage} in ${((Date.now() - startedAt) / 1000).toFixed(1)}s${result.ok ? ` (${result.profile})` : ''}`,
+        );
+        return { page: targetPage, ...result };
+    };
 
-        if (!result.ok) {
-            if (totalSaved === 0) {
-                const hint = result.reason.includes('DataDome') ? ` ${DATADOME_HINT}` : ' See API_DISCOVERY.md.';
-                throw new Error(`SeLoger request failed: ${result.reason}.${hint}`);
-            }
-            log.warning(`Page ${pageNumber} failed (${result.reason}). Keeping ${totalSaved} saved records.`);
-            break;
-        }
-
-        usedProfiles.add(result.profile);
-        pagesProcessed += 1;
-        const { data } = result;
+    const savePage = async (targetPage, data) => {
         const rows = extractIntermediaries(data);
         const redirectUrl = getField(data, 'redirectUrl');
         totalResults = toPositiveInteger(getField(data, 'intermediariesCount'), totalResults);
 
-        if (rows.length === 0 && redirectUrl && redirects < MAX_REDIRECTS) {
-            const redirectedPath = normalizeRedirectPath(redirectUrl);
-            if (redirectedPath && redirectedPath !== urlPath) {
-                redirects += 1;
-                urlPath = redirectedPath;
-                log.info(`Following directory redirect to ${urlPath}.`);
-                continue;
-            }
-        }
-
         if (rows.length === 0) {
-            log.info(`No intermediaries returned for page ${pageNumber}.`);
-            break;
+            log.info(`Page ${targetPage}: 0 rows.`);
+            return { rowCount: 0 };
         }
 
         const locality = getField(data, 'locality') || {};
@@ -184,11 +172,11 @@ try {
             if (!intermediaryId || seenIds.has(intermediaryId)) continue;
 
             const record = mapIntermediary(intermediary, {
-                pageNumber,
+                pageNumber: targetPage,
                 pageResultCount: rows.length,
                 countPerPage,
                 rankOnPage: index + 1,
-                rankGlobal: (pageNumber - 1) * countPerPage + index + 1,
+                rankGlobal: (targetPage - 1) * countPerPage + index + 1,
                 totalResults,
                 localityUrlPath: getField(locality, 'urlPath'),
                 localityPlaceId: placeId,
@@ -215,14 +203,72 @@ try {
             await Actor.pushData(records);
             totalSaved += records.length;
             log.info(
-                `Page ${pageNumber}: ${rows.length} rows, saved ${records.length} (${totalSaved}/${resultsWanted}).`,
+                `Page ${targetPage}: ${rows.length} rows, saved ${records.length} (${totalSaved}/${resultsWanted}).`,
             );
         } else {
-            log.info(`Page ${pageNumber}: ${rows.length} rows, no new intermediaries.`);
+            log.info(`Page ${targetPage}: ${rows.length} rows, no new intermediaries.`);
         }
 
-        if (rows.length < countPerPage) break;
-        pageNumber += 1;
+        return { rowCount: rows.length };
+    };
+
+    let first;
+    let redirects = 0;
+    for (;;) {
+        first = await fetchPage(1);
+        if (!first.ok) {
+            const hint = first.reason.includes('DataDome') ? ` ${DATADOME_HINT}` : ' See API_DISCOVERY.md.';
+            throw new Error(`SeLoger request failed: ${first.reason}.${hint}`);
+        }
+
+        const rows = extractIntermediaries(first.data);
+        const redirectUrl = getField(first.data, 'redirectUrl');
+        if (rows.length === 0 && redirectUrl && redirects < MAX_REDIRECTS) {
+            const redirectedPath = normalizeRedirectPath(redirectUrl);
+            if (redirectedPath && redirectedPath !== urlPath) {
+                redirects += 1;
+                urlPath = redirectedPath;
+                log.info(`Following directory redirect to ${urlPath}.`);
+                continue;
+            }
+        }
+        break;
+    }
+
+    pagesProcessed += 1;
+    const firstPage = await savePage(1, first.data);
+    let stop = firstPage.rowCount < countPerPage || totalSaved >= resultsWanted;
+    let nextPage = 2;
+
+    while (!stop && nextPage <= MAX_PAGES) {
+        const neededPages = Math.ceil((resultsWanted - totalSaved) / countPerPage);
+        const batchSize = Math.min(MAX_CONCURRENT_PAGES, neededPages, MAX_PAGES - nextPage + 1);
+        if (batchSize <= 0) break;
+        const batchEnd = nextPage + batchSize;
+        const pages = [];
+        for (let page = nextPage; page < batchEnd; page += 1) pages.push(page);
+        const results = (await Promise.all(pages.map(fetchPage))).sort((a, b) => a.page - b.page);
+
+        for (const result of results) {
+            if (!result.ok) {
+                log.warning(`Page ${result.page} failed (${result.reason}). Keeping ${totalSaved} saved records.`);
+                stop = true;
+                break;
+            }
+
+            pagesProcessed += 1;
+            const processed = await savePage(result.page, result.data);
+            if (processed.rowCount < countPerPage) {
+                stop = true;
+                break;
+            }
+            if (totalSaved >= resultsWanted) {
+                stop = true;
+                break;
+            }
+        }
+
+        nextPage += batchSize;
     }
 
     log.info(

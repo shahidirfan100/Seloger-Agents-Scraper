@@ -191,6 +191,7 @@ SeLoger challenges automated traffic. Direct requests and residential proxy requ
 - Use a fully filtered annuaire URL from SeLoger to keep runs repeatable and aligned with your target market. The hash fragment controls intermediary types; you can also set `intermediary_types` directly.
 - Start with a small `results_wanted` value (20) for validation, then scale up once you confirm data quality.
 - Pagination is automatic and the page size is fixed internally so result offsets stay aligned.
+- When you request more than 100 results, pages after the first are fetched in parallel (up to 5 at a time). This shortens large runs without changing the result order or ranking.
 - The directory endpoint does not support sorting, name search, rating filters, or buy/rent project filtering. Use the location and intermediary type filters it does support.
 - Use proxy settings only where you are permitted to access the selected SeLoger directory page. Unblocker units are required for the protected directory; a proxy does not guarantee that SeLoger will allow every run.
 

@@ -90,9 +90,35 @@ Redacted mapped sample from run `w7lOJTjCHDfslNh2e` (2026-11-20, 20 items):
 ## Pagination
 
 - Offset is `(page - 1) * countPerPage`. The page size stays constant at 100 so offsets do not shift between pages.
+- Page 1 is fetched first to resolve redirects and the total. Later pages are fetched in parallel, up to 5 at a time, capped by the pages still needed for `results_wanted`.
 - Stop when a page returns fewer than 100 rows, when `results_wanted` is reached, or when a page returns zero rows.
 - Some paths return `200` with zero rows and a `redirectUrl`. Example: `/annuaire/paris-75000/` resolves to `/annuaire/agences-immobilieres/paris-75000/`. The Actor follows up to two redirects before treating the result as empty.
 - Rows are deduplicated by `intermediaryId` across pages.
+
+## Profile matrix through Unblocker (2026-12-03)
+
+One request per profile, `countPerPage=20`, fresh Unblocker session each. Every profile returned 200 with 20 rows.
+
+| Profile      | Latency              |
+| ------------ | -------------------- |
+| `ios18`      | 8.0s                 |
+| `chrome142`  | 8.4s (repeat 29.4s)  |
+| `okhttp`     | 24.1s                |
+| `chrome`     | 24.2s                |
+| `chrome151`  | 25.4s (repeat 27.1s) |
+| `chrome136`  | 26.6s (repeat 32.3s) |
+| `firefox144` | 28.1s                |
+| `chrome131`  | 33.4s                |
+
+All profiles pass through Unblocker. Latency is dominated by the challenge solve and the exit, not the fingerprint; the same profile ranged from 8s to 33s across sessions. Profile rotation remains only as failure recovery, not as a speed or access lever.
+
+## Concurrency
+
+- Reusing one client and one Unblocker session across 3 pages did not reuse the challenge: 19.6s, 18.2s, 16.7s.
+- 3 pages fetched in parallel: 30.2s wall, versus roughly 55s sequential.
+- 5 pages fetched in parallel: 33.2s wall.
+- Actor runs: 400 items in 98s (page 1 took 62s, pages 2-4 in parallel took 35s); 600 items in 160s. Individual pages ranged from 11s to 62s.
+- The Actor fetches page 1 sequentially to resolve redirects and totals, then fetches up to 5 later pages concurrently. The batch is capped by the pages still needed for `results_wanted`, so small runs stay at one request.
 
 ## Field mapping to dataset
 
@@ -167,6 +193,9 @@ Conclusion: no browser fingerprint, header set, or residential/static proxy grou
 | 2026-12-03 11:41 | `InvalidCertificate(UnknownIssuer)` through Unblocker | The proxy re-signs TLS with its own CA           | Set `ignoreTlsErrors: true` for proxied requests only      |
 | 2026-12-03 11:42 | 20 items, 1 page, `total_results=3281`                | Normal success on `chrome151`                    | Run `QcWylL0xkbd2Yqf1x`                                    |
 | 2026-12-03 11:43 | 250 items, 3 pages, ranks 1-250, no duplicates        | Pagination and profile rotation verified         | Run `dS4K7GvaQvJuQzKmb`                                    |
+| 2026-12-03 12:05 | 600 items, 6 pages, 160s                              | A 5-page batch hit a slow retry (~130s)          | Concurrency kept at 5; variance comes from the challenge   |
+| 2026-12-03 12:11 | 400 items, 4 pages, 98s; batch of 3 took 35s          | Parallel pages reduce wall time                  | Run `1zZHGoesxLuPcIhAa`                                    |
+| 2026-12-03 12:56 | All 8 profiles 200 through Unblocker                  | Fingerprint is not the constraint                | Rotation kept only as failure recovery                     |
 
 ## Failure diagnosis playbook
 
