@@ -1,3 +1,5 @@
+import inputSchema from '../.actor/input_schema.json' with { type: 'json' };
+
 export const API_ORIGIN = 'https://www.seloger.com';
 export const API_PATH = '/slr_idb/api/v4/intermediaries';
 export const DEFAULT_COUNT_PER_PAGE = 100;
@@ -54,6 +56,10 @@ export function parseIntermediaryTypes(value) {
     return unique.length > 0 ? unique : [1, 2, 3, 5];
 }
 
+export function resolveStartUrl(input) {
+    return input.startUrl ?? input.start_url ?? inputSchema.properties.startUrl.default;
+}
+
 export function parseStartUrl(rawUrl) {
     if (!rawUrl) throw new Error('A SeLoger annuaire startUrl is required.');
 
@@ -95,6 +101,15 @@ export function normalizeRedirectPath(redirectUrl) {
     }
 }
 
+export function resolveDirectoryRedirect(currentPath, redirectUrl, redirectCount) {
+    const nextPath = normalizeRedirectPath(redirectUrl);
+    if (!nextPath) throw new Error('SeLoger returned an invalid directory redirect.');
+    if (nextPath === currentPath || redirectCount >= MAX_REDIRECTS) {
+        throw new Error('SeLoger directory redirects did not resolve to a results page.');
+    }
+    return nextPath;
+}
+
 export function buildApiUrl({ urlPath, pageNumber, countPerPage, intermediaryTypes }) {
     const params = new URLSearchParams();
     params.set('urlPath', urlPath);
@@ -126,6 +141,10 @@ export function cleanData(value) {
         return entries.length > 0 ? Object.fromEntries(entries) : undefined;
     }
     return value;
+}
+
+export function intermediaryKey(value) {
+    return value && (typeof value === 'number' || typeof value === 'string') ? String(value).trim() : '';
 }
 
 export function mapIntermediary(intermediary, context) {
