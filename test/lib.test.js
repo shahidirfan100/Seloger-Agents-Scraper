@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     buildApiUrl,
     classifyResponse,
+    intermediaryKey,
     mapIntermediary,
     normalizeRedirectPath,
     parseIntermediaryTypes,
@@ -151,5 +152,13 @@ describe('resolveDirectoryRedirect', () => {
         expect(() => resolveDirectoryRedirect('/annuaire/paris/', '/annuaire/paris-75000/', 2)).toThrow(
             /did not resolve/,
         );
+    });
+});
+
+describe('intermediaryKey', () => {
+    it('deduplicates numeric and string IDs without changing saved IDs', () => {
+        expect(new Set([1000, '1000', ' 1000 ', 1001].map(intermediaryKey)).size).toBe(2);
+        expect(intermediaryKey(undefined)).toBe('');
+        expect(intermediaryKey(' ')).toBe('');
     });
 });

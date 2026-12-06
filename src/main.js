@@ -8,6 +8,7 @@ import {
     DEFAULT_PROXY_CONFIGURATION,
     extractIntermediaries,
     getField,
+    intermediaryKey,
     mapIntermediary,
     MAX_PAGES,
     parseIntermediaryTypes,
@@ -167,8 +168,8 @@ try {
         for (const [index, intermediary] of rows.entries()) {
             if (totalSaved + records.length >= resultsWanted) break;
 
-            const intermediaryId = getField(intermediary, 'intermediaryId');
-            if (!intermediaryId || seenIds.has(intermediaryId)) continue;
+            const key = intermediaryKey(getField(intermediary, 'intermediaryId'));
+            if (!key || seenIds.has(key)) continue;
 
             const record = mapIntermediary(intermediary, {
                 pageNumber: targetPage,
@@ -194,7 +195,7 @@ try {
             });
 
             if (!record) continue;
-            seenIds.add(intermediaryId);
+            seenIds.add(key);
             records.push(record);
         }
 

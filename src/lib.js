@@ -143,6 +143,10 @@ export function cleanData(value) {
     return value;
 }
 
+export function intermediaryKey(value) {
+    return value && (typeof value === 'number' || typeof value === 'string') ? String(value).trim() : '';
+}
+
 export function mapIntermediary(intermediary, context) {
     const intermediaryType = getField(intermediary, 'intermediaryType');
     const properties = getField(intermediary, 'properties') || {};
