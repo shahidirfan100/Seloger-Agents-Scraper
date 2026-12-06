@@ -7,6 +7,8 @@ import {
     normalizeRedirectPath,
     parseIntermediaryTypes,
     parseStartUrl,
+    resolveDirectoryRedirect,
+    resolveStartUrl,
 } from '../src/lib.js';
 
 describe('parseStartUrl', () => {
@@ -121,5 +123,33 @@ describe('normalizeRedirectPath', () => {
             '/annuaire/agences-immobilieres/paris-75000/',
         );
         expect(normalizeRedirectPath('/annonces/paris/')).toBeUndefined();
+    });
+});
+
+describe('resolveStartUrl', () => {
+    it('uses the documented prefill when an API run omits the URL', () => {
+        expect(parseStartUrl(resolveStartUrl({})).urlPath).toBe('/annuaire/paris-75000/');
+    });
+
+    it('preserves legacy input and rejects explicitly invalid input', () => {
+        const legacy = '/annuaire/lyon-69000/';
+        expect(resolveStartUrl({ start_url: legacy })).toBe(legacy);
+        expect(() => parseStartUrl(resolveStartUrl({ startUrl: '' }))).toThrow(/required/);
+    });
+});
+
+describe('resolveDirectoryRedirect', () => {
+    it('follows a supported canonical directory path', () => {
+        expect(resolveDirectoryRedirect('/annuaire/paris/', '/annuaire/paris-75000/', 0)).toBe(
+            '/annuaire/paris-75000/',
+        );
+    });
+
+    it('rejects invalid, self and exhausted redirects rather than returning empty success', () => {
+        expect(() => resolveDirectoryRedirect('/annuaire/paris/', '/other/', 0)).toThrow(/invalid/);
+        expect(() => resolveDirectoryRedirect('/annuaire/paris/', '/annuaire/paris/', 0)).toThrow(/did not resolve/);
+        expect(() => resolveDirectoryRedirect('/annuaire/paris/', '/annuaire/paris-75000/', 2)).toThrow(
+            /did not resolve/,
+        );
     });
 });

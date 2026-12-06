@@ -10,12 +10,12 @@ import {
     getField,
     mapIntermediary,
     MAX_PAGES,
-    MAX_REDIRECTS,
-    normalizeRedirectPath,
     parseIntermediaryTypes,
     parseRetryAfter,
     parseStartUrl,
     REQUEST_HEADERS,
+    resolveDirectoryRedirect,
+    resolveStartUrl,
     retryDelay,
     toPositiveInteger,
 } from './lib.js';
@@ -107,8 +107,7 @@ await Actor.init();
 
 try {
     const input = (await Actor.getInput()) ?? {};
-    const startUrl = input.startUrl ?? input.start_url;
-    const parsed = parseStartUrl(startUrl);
+    const parsed = parseStartUrl(resolveStartUrl(input));
     const intermediaryTypes = input.intermediary_types
         ? parseIntermediaryTypes(input.intermediary_types)
         : parsed.intermediaryTypes;
@@ -223,14 +222,11 @@ try {
 
         const rows = extractIntermediaries(first.data);
         const redirectUrl = getField(first.data, 'redirectUrl');
-        if (rows.length === 0 && redirectUrl && redirects < MAX_REDIRECTS) {
-            const redirectedPath = normalizeRedirectPath(redirectUrl);
-            if (redirectedPath && redirectedPath !== urlPath) {
-                redirects += 1;
-                urlPath = redirectedPath;
-                log.info(`Following directory redirect to ${urlPath}.`);
-                continue;
-            }
+        if (rows.length === 0 && redirectUrl) {
+            urlPath = resolveDirectoryRedirect(urlPath, redirectUrl, redirects);
+            redirects += 1;
+            log.info(`Following directory redirect to ${urlPath}.`);
+            continue;
         }
         break;
     }
